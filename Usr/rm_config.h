@@ -5,26 +5,27 @@
 #ifndef MAGAZINE_TEST_RM_CONFIG_H
 #define MAGAZINE_TEST_RM_CONFIG_H
 
-/* ------------- 双环 PID 参数(初始置零,待整定;输出轴 MOTOR_TARGET_SPEED_RPM,减速比 MOTOR_GEAR_RATIO) ------------- */
+/* ------------- 双环 PID 参数初调(输出轴 MOTOR_TARGET_SPEED_RPM,减速比 MOTOR_GEAR_RATIO) ------------- */
 /* 外环:角度环(位置误差° -> 速度给定°/s) */
-#define PID_ANGLE_KP              0.0f    // 比例系数
+#define PID_ANGLE_KP              15.0f   // 比例系数
 #define PID_ANGLE_KI              0.0f    // 积分系数
-#define PID_ANGLE_KD              0.0f    // 微分系数
-#define PID_ANGLE_MAX_OUT         0.0f    // 输出限幅(速度给定,°/s,高于目标 MOTOR_TARGET_SPEED_RPM×MOTOR_GEAR_RATIO×RPM_TO_DPS)
+#define PID_ANGLE_KD              0.2f    // 微分系数
+#define PID_ANGLE_MAX_OUT         8000.0f // 输出限幅(速度给定,°/s,高于目标 MOTOR_TARGET_SPEED_RPM×MOTOR_GEAR_RATIO×RPM_TO_DPS)
 #define PID_ANGLE_DEAD_BAND       0.0f    // 死区
-#define PID_ANGLE_INTEGRAL_LIMIT  0.0f    // 积分限幅(位置环未启用积分时无效)
+#define PID_ANGLE_INTEGRAL_LIMIT  200.0f  // 积分限幅(位置环未启用积分时无效)
 
 /* 内环:速度环(速度误差°/s -> 电流值) */
-#define PID_SPEED_KP              0.0f    // 比例系数
-#define PID_SPEED_KI              0.0f    // 积分系数
+#define PID_SPEED_KP              6.0f    // 比例系数
+#define PID_SPEED_KI              0.5f    // 积分系数
 #define PID_SPEED_KD              0.0f    // 微分系数
-#define PID_SPEED_MAX_OUT         0.0f    // 输出限幅(C620 电流值,满量程约 4.9 A)
+#define PID_SPEED_MAX_OUT         4000.0f // 输出限幅(C620 电流值,约 4.9 A)
 #define PID_SPEED_DEAD_BAND       0.0f    // 死区
-#define PID_SPEED_INTEGRAL_LIMIT  0.0f    // 积分限幅(需启用 PID_Integral_Limit)
+#define PID_SPEED_INTEGRAL_LIMIT  2000.0f // 积分限幅(需启用 PID_Integral_Limit)
 
-/* ------------------------- 转速设定(初始置零,待按测试机构填写) ------------------------- */
-#define MOTOR_TARGET_SPEED_RPM 0.0f            // 目标转速(输出轴,rpm)
-#define MOTOR_GEAR_RATIO       0.0f            // 减速比(待按测试机构填写)
+/* ------------------------- 转速设定 ------------------------- */
+// 哨兵拨弹盘
+#define MOTOR_TARGET_SPEED_RPM 60.0f            // 目标转速(输出轴,rpm)
+#define MOTOR_GEAR_RATIO       (268.0f / 17.0f) // 减速比(总减速比 268/17)
 #define RPM_TO_DPS             6.0f             // 转速转换(1 rpm = 6 °/s)
 
 /* ------------------------- 任务配置 ------------------------- */
