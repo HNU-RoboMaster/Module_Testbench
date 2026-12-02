@@ -13,11 +13,6 @@
 
 uint32_t task_count_motor = 0;
 
-/* 电机转速设定值,单位:度/秒(转子),可外部修改
- * 转子转速 = 目标转速 × 减速比 × 转速转换
- *          = MOTOR_TARGET_SPEED_RPM × MOTOR_GEAR_RATIO × RPM_TO_DPS */
-float motor_speed_ref = -(MOTOR_TARGET_SPEED_RPM * MOTOR_GEAR_RATIO * RPM_TO_DPS);
-
 
 /* 电机控制器实例表:通过数组下标预留实例位点,每个控制器存放一组双环 PID */
 motor_controller_t motor_controller[MOTOR_NUM] = {0};
@@ -181,11 +176,11 @@ void motor_task(void)
 
         controller = (motor_controller_t *)motor_obj_table[i]->controller;
 
-        /* 堵转检测:反馈电流绝对值超阈值,当周期直接进入反转状态;
+        /* 堵转检测:正常(负转)方向反馈电流超阈值,当周期直接进入反转状态;
          * 反转持续期间不因电流恢复而中途退出 */
         if (!reverse_state[i])
         {
-            if (measure.real_current > MOTOR_STALL_CURRENT_THRESHOLD)
+            if (measure.real_current < -MOTOR_STALL_CURRENT_THRESHOLD)
             {
                 reverse_state[i] = 1;
                 reverse_start_tick[i] = now;
@@ -200,14 +195,14 @@ void motor_task(void)
 
         if (reverse_state[i])
         {
-            /* 反转状态:速度环直接给定反转转速 */
-            speed_ref = MOTOR_REVERSE_SPEED_DPS;
+            /* 反转状态:反转转速由输出轴转速换算为转子角速度,直接给定速度环 */
+            speed_ref = MOTOR_REVERSE_SPEED_RPM * MOTOR_GEAR_RATIO * RPM_TO_DPS;
             current = pid_calculate(controller->pid_speed, measure.speed_aps, speed_ref);
         }
         else
         {
-            /* 连发状态:速度环直接给定连发转速 */
-            speed_ref = motor_speed_ref;
+            /* 连发状态:连发转速由输出轴转速换算为转子角速度,直接给定速度环 */
+            speed_ref = -(MOTOR_TARGET_SPEED_RPM * MOTOR_GEAR_RATIO * RPM_TO_DPS);
             current = pid_calculate(controller->pid_speed, measure.speed_aps, speed_ref);
         }
 
