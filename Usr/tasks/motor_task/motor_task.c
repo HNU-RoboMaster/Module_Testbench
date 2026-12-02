@@ -137,19 +137,19 @@ static int16_t motor_control_callback(dji_motor_object_t *motor)
 
 /**
  * @brief 电机控制任务:500Hz(2ms)周期执行
- * @note  位置环 ref 由转速设定按任务周期积分得到(位置增量式),实现速控;
- *        速度环输出电流给定,交由 dji_motor_control() 发送
+ * @note  连发直接使用速度环,motor_speed_ref 作为速度给定;
+ *        堵转时进入反转状态,速度环给定 MOTOR_REVERSE_SPEED_DPS,
  */
 void motor_task(void)
 {
     static uint32_t last_tick = 0;
     static uint8_t initialized = 0;
-    static float position_ref[MOTOR_NUM] = {0};
+    static uint8_t reverse_state[MOTOR_NUM] = {0};
+    static uint32_t reverse_start_tick[MOTOR_NUM] = {0};
     dji_motor_measure_t measure;
     motor_controller_t *controller;
     uint32_t now;
     uint32_t primask;
-    float dt;
     float speed_ref;
     float current;
     uint8_t i;
@@ -169,8 +169,6 @@ void motor_task(void)
     {
         return;
     }
-
-    dt = (float)(now - last_tick) / 1000.0f;
     last_tick = now;
 
     for (i = 0; i < MOTOR_NUM; i++)
@@ -181,15 +179,37 @@ void motor_task(void)
         measure = motor_obj_table[i]->measure;
         __set_PRIMASK(primask);
 
-        /* 位置给定:转速设定按任务周期积分(位置增量式) */
-        position_ref[i] += motor_speed_ref * dt;
-
         controller = (motor_controller_t *)motor_obj_table[i]->controller;
 
-        /* 外环:角度环,输出速度给定 */
-        speed_ref = pid_calculate(controller->pid_angle, measure.total_angle, position_ref[i]);
-        /* 内环:速度环,输出电流给定 */
-        current = pid_calculate(controller->pid_speed, measure.speed_aps, speed_ref);
+        /* 堵转检测:反馈电流绝对值超阈值,当周期直接进入反转状态;
+         * 反转持续期间不因电流恢复而中途退出 */
+        if (!reverse_state[i])
+        {
+            if (measure.real_current > MOTOR_STALL_CURRENT_THRESHOLD)
+            {
+                reverse_state[i] = 1;
+                reverse_start_tick[i] = now;
+            }
+        }
+        
+        else if ((uint32_t)(now - reverse_start_tick[i]) >= MOTOR_REVERSE_TIME_MS)
+        {
+            /* 反转时长结束:恢复连发速控,下一周期若仍超阈值则重新进入反转 */
+            reverse_state[i] = 0;
+        }
+
+        if (reverse_state[i])
+        {
+            /* 反转状态:速度环直接给定反转转速 */
+            speed_ref = MOTOR_REVERSE_SPEED_DPS;
+            current = pid_calculate(controller->pid_speed, measure.speed_aps, speed_ref);
+        }
+        else
+        {
+            /* 连发状态:速度环直接给定连发转速 */
+            speed_ref = motor_speed_ref;
+            current = pid_calculate(controller->pid_speed, measure.speed_aps, speed_ref);
+        }
 
         // 傳遞參數
         motor_obj_table[i]->set_current = (int16_t)current;
